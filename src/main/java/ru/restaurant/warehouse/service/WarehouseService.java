@@ -52,8 +52,9 @@ public class WarehouseService {
  }
  @Transactional(readOnly=true) public List<StockRow> stock(){
   LocalDate today=LocalDate.now();
+  Map<Long,List<StockBatch>> grouped=batches.findAllAvailable(today).stream().collect(Collectors.groupingBy(b->b.product.id));
   return products.findAll().stream().sorted(Comparator.comparing(p->p.name)).map(p->{
-   List<StockBatch> list=batches.findAll().stream().filter(b->b.product.id.equals(p.id)&&!b.expiresAt.isBefore(today)&&b.quantity.signum()>0).toList();
+   List<StockBatch> list=grouped.getOrDefault(p.id,List.of());
    BigDecimal qty=list.stream().map(b->b.quantity).reduce(BigDecimal.ZERO,BigDecimal::add);
    LocalDate expiry=list.stream().map(b->b.expiresAt).min(LocalDate::compareTo).orElse(null);
    return new StockRow(p.id,p.name,p.unit,qty,expiry);
@@ -62,8 +63,8 @@ public class WarehouseService {
  @Transactional(readOnly=true) public List<ExpiringBatch> expiring(int withinDays){
   if(withinDays<0||withinDays>365) throw new ResponseStatusException(BAD_REQUEST,"withinDays должен быть от 0 до 365");
   LocalDate today=LocalDate.now();
-  return batches.findAll().stream().filter(b->b.quantity.signum()>0&&!b.expiresAt.isBefore(today)&&!b.expiresAt.isAfter(today.plusDays(withinDays)))
-   .sorted(Comparator.comparing(b->b.expiresAt)).map(b->new ExpiringBatch(b.id,b.product.name,b.quantity,b.expiresAt,java.time.temporal.ChronoUnit.DAYS.between(today,b.expiresAt))).toList();
+  return batches.findExpiring(today,today.plusDays(withinDays)).stream()
+   .map(b->new ExpiringBatch(b.id,b.product.name,b.quantity,b.expiresAt,java.time.temporal.ChronoUnit.DAYS.between(today,b.expiresAt))).toList();
  }
  @Transactional(readOnly=true) public List<StopListRow> stopList(){
   Map<Long,BigDecimal> stock=availableStock();
@@ -110,7 +111,7 @@ public class WarehouseService {
    if(dish.ingredients.isEmpty()) continue;
    boolean canPrepare=dish.ingredients.stream().allMatch(i->stock.getOrDefault(i.product.id,BigDecimal.ZERO).compareTo(i.quantity)>=0);
    if(!canPrepare) continue;
-   List<StockBatch> soon=batches.findAll().stream().filter(b->b.quantity.signum()>0&&!b.expiresAt.isBefore(today)&&!b.expiresAt.isAfter(today.plusDays(7)))
+   List<StockBatch> soon=batches.findExpiring(today,today.plusDays(7)).stream()
     .filter(b->dish.ingredients.stream().anyMatch(i->i.product.id.equals(b.product.id))).toList();
    if(!soon.isEmpty()){
     int priority=soon.stream().mapToInt(b->(int)(7-Math.min(7,java.time.temporal.ChronoUnit.DAYS.between(today,b.expiresAt)))).max().orElse(0);
@@ -121,11 +122,11 @@ public class WarehouseService {
   return result.stream().sorted(Comparator.comparingInt(HotOffer::priority).reversed().thenComparing(HotOffer::dishName)).toList();
  }
  @Transactional(readOnly=true) public List<MovementRow> movements(){
-  return movements.findAll().stream().map(m->new MovementRow(m.id,m.product.id,m.product.name,m.quantity,m.movementType,m.reference,m.createdAt)).toList();
+  return movements.findAllByOrderByCreatedAtDesc().stream().map(m->new MovementRow(m.id,m.product.id,m.product.name,m.quantity,m.movementType,m.reference,m.createdAt)).toList();
  }
  private Map<Long,BigDecimal> availableStock(){
   LocalDate today=LocalDate.now(); Map<Long,BigDecimal> result=new HashMap<>();
-  for(StockBatch b:batches.findAll()) if(b.quantity.signum()>0&&!b.expiresAt.isBefore(today)) result.merge(b.product.id,b.quantity,BigDecimal::add);
+  for(StockBatch b:batches.findAllAvailable(today)) result.merge(b.product.id,b.quantity,BigDecimal::add);
   return result;
  }
  private ProductResponse productResponse(Product p){return new ProductResponse(p.id,p.name,p.unit,p.shelfLifeDays);}
