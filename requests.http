@@ -1,0 +1,28 @@
+@baseUrl = http://localhost:8080
+
+### Создать продукт
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{"name":"Моцарелла","unit":"кг","shelfLifeDays":10}
+
+### Принять поставку
+POST {{baseUrl}}/api/deliveries
+Content-Type: application/json
+
+{"deliveryNumber":"DEL-001","receivedAt":"2026-12-16","items":[{"productId":1,"quantity":8.5,"expiresAt":"2026-12-22"}]}
+
+### Остатки
+GET {{baseUrl}}/api/stock
+
+### Истекающие партии
+GET {{baseUrl}}/api/stock/expiring?withinDays=7
+
+### Стоп-лист
+GET {{baseUrl}}/api/stop-list
+
+### Горячие предложения
+GET {{baseUrl}}/api/hot-offers
+
+### Журнал движений
+GET {{baseUrl}}/api/stock/movements
