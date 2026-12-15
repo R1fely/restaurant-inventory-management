@@ -68,7 +68,7 @@ public class WarehouseService {
  }
  @Transactional(readOnly=true) public List<StopListRow> stopList(){
   Map<Long,BigDecimal> stock=availableStock();
-  return dishes.findAll().stream().filter(d->!d.ingredients.isEmpty()).map(d->{
+  return dishes.findAllWithIngredients().stream().filter(d->!d.ingredients.isEmpty()).map(d->{
    List<String> missing=d.ingredients.stream().filter(i->stock.getOrDefault(i.product.id,BigDecimal.ZERO).compareTo(i.quantity)<0)
     .map(i->i.product.name+" (нужно "+i.quantity+", доступно "+stock.getOrDefault(i.product.id,BigDecimal.ZERO)+")").toList();
    return missing.isEmpty()?null:new StopListRow(d.id,d.name,String.join(", ",missing));
@@ -78,7 +78,7 @@ public class WarehouseService {
   if(orders.existsByExternalNumber(r.externalNumber())) throw new ResponseStatusException(CONFLICT,"Заказ с таким номером уже существует");
   Map<Long,BigDecimal> required=new TreeMap<>(); Map<Long,Dish> selectedDishes=new HashMap<>();
   for(OrderLine line:r.items()){
-   Dish dish=dishes.findById(line.dishId()).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Блюдо не найдено: "+line.dishId()));
+   Dish dish=dishes.findWithIngredientsById(line.dishId()).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Блюдо не найдено: "+line.dishId()));
    if(dish.ingredients.isEmpty()) throw new ResponseStatusException(BAD_REQUEST,"У блюда отсутствует рецептура: "+dish.name);
    selectedDishes.put(dish.id,dish);
    for(DishIngredient ingredient:dish.ingredients) required.merge(ingredient.product.id,ingredient.quantity.multiply(BigDecimal.valueOf(line.quantity())),BigDecimal::add);
@@ -107,7 +107,7 @@ public class WarehouseService {
  }
  @Transactional(readOnly=true) public List<HotOffer> hotOffers(){
   Map<Long,BigDecimal> stock=availableStock(); LocalDate today=LocalDate.now(); List<HotOffer> result=new ArrayList<>();
-  for(Dish dish:dishes.findAll()){
+  for(Dish dish:dishes.findAllWithIngredients()){
    if(dish.ingredients.isEmpty()) continue;
    boolean canPrepare=dish.ingredients.stream().allMatch(i->stock.getOrDefault(i.product.id,BigDecimal.ZERO).compareTo(i.quantity)>=0);
    if(!canPrepare) continue;
