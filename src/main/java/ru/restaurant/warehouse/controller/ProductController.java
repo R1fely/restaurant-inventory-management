@@ -3,12 +3,12 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import ru.restaurant.warehouse.api.ApiDtos.*;
-import ru.restaurant.warehouse.service.WarehouseService;
+import ru.restaurant.warehouse.service.ProductService;
 import java.util.List;
 @RestController @RequestMapping("/api/products")
 public class ProductController {
- private final WarehouseService service;
- public ProductController(WarehouseService service){this.service=service;}
- @PostMapping @ResponseStatus(HttpStatus.CREATED) public ProductResponse create(@Valid @RequestBody ProductRequest request){return service.createProduct(request);}
- @GetMapping public List<ProductResponse> list(){return service.products();}
+ private final ProductService service;
+ public ProductController(ProductService service){this.service=service;}
+ @PostMapping @ResponseStatus(HttpStatus.CREATED) public ProductResponse create(@Valid @RequestBody ProductRequest request){return service.create(request);}
+ @GetMapping public List<ProductResponse> list(){return service.findAll();}
 }
